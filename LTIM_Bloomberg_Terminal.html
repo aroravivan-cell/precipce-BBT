@@ -1,0 +1,1107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>LTIM RaR Terminal | Bloomberg Pro</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@300;400;500;600;700&family=Orbitron:wght@700;900&display=swap');
+*{margin:0;padding:0;box-sizing:border-box;}
+:root{
+  --bg:#080808; --panel:#0f0f0f; --panel2:#131313; --panel3:#171717;
+  --border:#222; --border2:#2a2a2a; --border3:#333;
+  --orange:#ff6600; --orange2:#ff8800; --amber:#ffaa00; --amber2:#ffcc00;
+  --green:#00cc44; --green2:#00ff66; --green3:#00aa33;
+  --red:#ff2222; --red2:#ff5555; --red3:#cc1111;
+  --blue:#3399ff; --blue2:#55aaff; --cyan:#00ccff;
+  --white:#e0e0e0; --white2:#c0c0c0; --grey:#666; --grey2:#444; --grey3:#333;
+  --yellow:#ffff00; --pink:#ff44aa;
+  --mono:'IBM Plex Mono',monospace; --hud:'Orbitron',monospace;
+}
+html,body{width:100%;height:100%;overflow:hidden;background:var(--bg);color:var(--white);font-family:var(--mono);font-size:11px;}
+/* ══ SCANLINES OVERLAY ══ */
+body::before{content:'';position:fixed;top:0;left:0;width:100%;height:100%;background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,.15) 2px,rgba(0,0,0,.15) 4px);pointer-events:none;z-index:9999;}
+
+/* ══ TOP BAR ══ */
+#topbar{height:32px;background:#000;border-bottom:2px solid var(--orange);display:flex;align-items:center;padding:0 8px;gap:6px;position:relative;z-index:200;}
+.tb-logo{font-family:var(--hud);font-size:13px;font-weight:900;color:var(--orange);letter-spacing:4px;text-shadow:0 0 12px var(--orange);white-space:nowrap;}
+.tb-div{width:1px;height:20px;background:var(--border3);margin:0 4px;}
+.tb-ticker{flex:1;overflow:hidden;height:100%;display:flex;align-items:center;}
+#ticker-text{white-space:nowrap;animation:tick 60s linear infinite;color:var(--amber);font-size:10px;}
+@keyframes tick{from{transform:translateX(100vw);}to{transform:translateX(-250%)}}
+.tb-right{display:flex;align-items:center;gap:12px;margin-left:8px;}
+#clock{font-family:var(--hud);font-size:11px;color:var(--green);letter-spacing:2px;}
+#mktbadge{font-size:9px;background:var(--green3);color:#000;padding:2px 6px;font-weight:700;letter-spacing:1px;}
+
+/* ══ FUNCTION KEY BAR ══ */
+#fkbar{height:26px;background:#0a0a0a;border-bottom:1px solid var(--border2);display:flex;align-items:center;padding:0 6px;gap:3px;}
+.fk{font-size:9px;padding:2px 8px;border:1px solid var(--border3);cursor:pointer;transition:all .1s;color:var(--grey);background:#111;letter-spacing:.5px;font-family:var(--mono);}
+.fk:hover,.fk.active{background:var(--orange);color:#000;border-color:var(--orange);font-weight:700;}
+.fk-sep{width:1px;height:14px;background:var(--border2);margin:0 4px;}
+
+/* ══ COMMAND BAR ══ */
+#cmdbar{height:28px;background:#000;border-bottom:1px solid var(--border2);display:flex;align-items:center;padding:0 8px;gap:8px;}
+#cmdbar .cb-label{color:var(--orange);font-size:10px;font-weight:700;letter-spacing:2px;}
+#cmdinput{flex:1;background:transparent;border:none;outline:none;color:var(--amber);font-family:var(--mono);font-size:11px;caret-color:var(--orange);}
+#cmdbar .cb-hint{color:var(--grey);font-size:9px;}
+#cmdbar .cb-enter{font-size:9px;color:var(--green);border:1px solid var(--green3);padding:1px 6px;cursor:pointer;}
+
+/* ══ MAIN LAYOUT ══ */
+#main{display:grid;grid-template-columns:180px 1fr 220px;grid-template-rows:1fr 120px;height:calc(100vh - 86px);gap:2px;padding:2px;background:var(--bg);}
+
+/* ══ LEFT NAV ══ */
+#leftnav{background:var(--panel);border:1px solid var(--border);overflow-y:auto;grid-row:1/3;}
+.nav-section{padding:6px 0;}
+.nav-head{font-size:8px;font-weight:700;color:var(--orange);letter-spacing:2px;padding:4px 10px;background:var(--bg);}
+.nav-item{padding:5px 10px;cursor:pointer;font-size:10px;color:var(--grey);border-left:2px solid transparent;transition:all .15s;display:flex;align-items:center;gap:6px;}
+.nav-item:hover{color:var(--white);background:var(--panel2);border-left-color:var(--orange2);}
+.nav-item.active{color:var(--amber);background:var(--panel3);border-left-color:var(--orange);font-weight:600;}
+.nav-item .nav-code{font-size:8px;color:var(--orange2);font-weight:700;letter-spacing:1px;}
+.nav-item .nav-label{flex:1;}
+.nav-item .nav-badge{font-size:8px;background:var(--red3);color:#fff;padding:1px 4px;}
+
+/* ══ CENTRE PANEL ══ */
+#centre{background:var(--panel);border:1px solid var(--border);overflow:hidden;position:relative;}
+.screen{display:none;height:100%;overflow-y:auto;padding:12px;}
+.screen.active{display:block;}
+
+/* ══ RIGHT PANEL ══ */
+#rightpanel{background:var(--panel);border:1px solid var(--border);overflow-y:auto;display:flex;flex-direction:column;gap:2px;}
+
+/* ══ BOTTOM BAR ══ */
+#bottombar{grid-column:2/4;background:var(--panel);border:1px solid var(--border);display:grid;grid-template-columns:repeat(5,1fr);gap:1px;padding:4px;}
+
+/* ══ TYPOGRAPHY HELPERS ══ */
+.t-orange{color:var(--orange);}
+.t-amber{color:var(--amber);}
+.t-green{color:var(--green);}
+.t-red{color:var(--red2);}
+.t-blue{color:var(--blue2);}
+.t-cyan{color:var(--cyan);}
+.t-grey{color:var(--grey);}
+.t-white{color:var(--white);}
+.t-yellow{color:var(--yellow);}
+.bold{font-weight:700;}
+.big{font-size:20px;line-height:1;}
+.huge{font-size:28px;line-height:1;font-family:var(--hud);}
+.med{font-size:13px;}
+.sm{font-size:9px;}
+.xs{font-size:8px;}
+
+/* ══ SCREEN COMPONENTS ══ */
+.screen-title{font-family:var(--hud);font-size:11px;color:var(--orange);letter-spacing:3px;border-bottom:1px solid var(--border3);padding-bottom:6px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;}
+.screen-title .st-cmd{font-size:9px;color:var(--grey);font-family:var(--mono);letter-spacing:1px;}
+
+/* GRID CARD */
+.card-grid{display:grid;gap:2px;}
+.card{background:var(--panel2);border:1px solid var(--border2);padding:8px;position:relative;}
+.card:hover{border-color:var(--border3);}
+.card .c-label{font-size:8px;color:var(--grey);letter-spacing:1px;text-transform:uppercase;margin-bottom:4px;}
+.card .c-val{font-family:var(--hud);font-weight:700;}
+.card .c-sub{font-size:9px;color:var(--grey);margin-top:2px;}
+.card .c-badge{position:absolute;top:6px;right:6px;font-size:8px;padding:1px 5px;font-weight:700;}
+.badge-red{background:var(--red3);color:#fff;}
+.badge-green{background:var(--green3);color:#000;}
+.badge-amber{background:#8a6000;color:var(--amber);}
+
+/* TABLE */
+.bb-table{width:100%;border-collapse:collapse;font-size:10px;}
+.bb-table th{background:var(--bg);color:var(--orange);font-size:8px;letter-spacing:1px;padding:4px 6px;border-bottom:1px solid var(--border3);text-align:left;font-weight:700;}
+.bb-table td{padding:4px 6px;border-bottom:1px solid var(--border);color:var(--white2);}
+.bb-table tr:hover td{background:var(--panel2);color:var(--white);}
+.bb-table .num{text-align:right;font-family:var(--hud);font-size:10px;}
+.bb-table .up{color:var(--green);}
+.bb-table .dn{color:var(--red2);}
+.bb-table .neut{color:var(--amber);}
+
+/* BAR */
+.bar-wrap{height:6px;background:var(--border2);position:relative;margin-top:4px;}
+.bar-fill{height:100%;position:absolute;left:0;top:0;transition:width 1s ease;}
+
+/* PROGRESS RING */
+.ring-wrap{display:flex;align-items:center;gap:10px;}
+.ring-svg{flex-shrink:0;}
+
+/* SECTION DIVIDER */
+.sdiv{border-top:1px solid var(--border2);margin:10px 0;display:flex;align-items:center;gap:8px;}
+.sdiv-label{font-size:8px;color:var(--orange);letter-spacing:2px;white-space:nowrap;padding:0 8px;background:var(--panel);}
+
+/* ALERT */
+.alert{border:1px solid var(--red3);background:rgba(204,17,17,.08);padding:6px 10px;margin-bottom:6px;}
+.alert.info{border-color:var(--blue);background:rgba(51,153,255,.07);}
+.alert.ok{border-color:var(--green3);background:rgba(0,170,51,.07);}
+.alert .al-head{color:var(--red2);font-size:9px;font-weight:700;letter-spacing:1px;}
+.alert.info .al-head{color:var(--blue2);}
+.alert.ok .al-head{color:var(--green);}
+
+/* MINI CHART */
+.minichart{height:50px;display:flex;align-items:flex-end;gap:2px;padding:4px 0;}
+.bar-c{flex:1;transition:height .5s ease;position:relative;cursor:pointer;}
+.bar-c:hover::after{content:attr(data-val);position:absolute;top:-18px;left:50%;transform:translateX(-50%);font-size:8px;color:var(--white);background:var(--panel3);padding:1px 4px;white-space:nowrap;z-index:10;}
+
+/* TIMELINE */
+.timeline{position:relative;padding-left:16px;}
+.timeline::before{content:'';position:absolute;left:4px;top:0;bottom:0;width:1px;background:var(--border3);}
+.tl-item{position:relative;margin-bottom:10px;}
+.tl-item::before{content:'';position:absolute;left:-14px;top:4px;width:6px;height:6px;border:1px solid var(--orange);background:var(--bg);}
+.tl-item.done::before{background:var(--green);border-color:var(--green);}
+.tl-item.active::before{background:var(--orange);border-color:var(--orange);box-shadow:0 0 6px var(--orange);}
+.tl-phase{font-size:8px;color:var(--orange);letter-spacing:1px;font-weight:700;}
+.tl-title{font-size:10px;color:var(--white);margin:1px 0;}
+.tl-sub{font-size:9px;color:var(--grey);}
+
+/* SCROLLBAR */
+::-webkit-scrollbar{width:4px;height:4px;}
+::-webkit-scrollbar-track{background:var(--bg);}
+::-webkit-scrollbar-thumb{background:var(--border3);}
+
+/* SLIDER */
+.bb-slider{-webkit-appearance:none;width:100%;height:3px;background:var(--border2);outline:none;}
+.bb-slider::-webkit-slider-thumb{-webkit-appearance:none;width:10px;height:10px;background:var(--orange);cursor:pointer;}
+
+/* ANIMATE IN */
+@keyframes fadeIn{from{opacity:0;transform:translateY(4px);}to{opacity:1;transform:translateY(0);}}
+.anim{animation:fadeIn .3s ease both;}
+
+/* BLINK */
+@keyframes blink{0%,100%{opacity:1;}50%{opacity:0;}}
+.blink{animation:blink 1s infinite;}
+
+/* GLOW */
+.glow-o{text-shadow:0 0 10px var(--orange);}
+.glow-g{text-shadow:0 0 10px var(--green);}
+.glow-r{text-shadow:0 0 8px var(--red2);}
+
+/* RIGHT PANEL WIDGETS */
+.rw{padding:8px;border-bottom:1px solid var(--border);}
+.rw-title{font-size:8px;color:var(--orange);letter-spacing:2px;margin-bottom:6px;font-weight:700;}
+.rw-row{display:flex;justify-content:space-between;align-items:center;padding:2px 0;border-bottom:1px solid var(--border);font-size:9px;}
+.rw-row:last-child{border-bottom:none;}
+
+/* BOTTOM KPI */
+.bkpi{padding:6px;border:1px solid var(--border2);}
+.bkpi .bk-label{font-size:8px;color:var(--grey);letter-spacing:1px;}
+.bkpi .bk-val{font-family:var(--hud);font-size:14px;font-weight:700;}
+.bkpi .bk-chg{font-size:9px;margin-top:1px;}
+
+/* WATERFALL */
+.wf-row{display:flex;align-items:center;gap:8px;margin-bottom:4px;font-size:10px;}
+.wf-label{width:200px;color:var(--white2);}
+.wf-bar-wrap{flex:1;height:14px;background:var(--border2);position:relative;}
+.wf-bar{height:100%;position:absolute;left:0;display:flex;align-items:center;padding-left:4px;font-size:9px;font-weight:700;color:#000;transition:width 1s ease;}
+.wf-val{width:80px;text-align:right;font-weight:600;}
+
+/* COMMAND DROPDOWN */
+#cmddropdown{position:absolute;left:0;right:0;background:#0d0d0d;border:1px solid var(--orange);z-index:500;display:none;}
+#cmddropdown .cd-item{padding:5px 10px;cursor:pointer;font-size:10px;color:var(--amber);}
+#cmddropdown .cd-item:hover{background:var(--panel2);}
+#cmddropdown .cd-code{color:var(--orange);font-weight:700;margin-right:8px;}
+</style>
+</head>
+<body>
+
+<!-- TOP BAR -->
+<div id="topbar">
+  <div class="tb-logo">LTIM▸TERM</div>
+  <div class="tb-div"></div>
+  <div class="tb-ticker">
+    <div id="ticker-text">
+      ATTRITION FY25: 14.4% ▼ &nbsp;|&nbsp; TARGET: 9.0% ▼5.4pp &nbsp;|&nbsp; REVENUE AT RISK: ₹3,701 Cr &nbsp;|&nbsp; HEADCOUNT: 84,307 &nbsp;|&nbsp; EBIT MARGIN: 14.5% &nbsp;|&nbsp; REVENUE FY25: ₹38,008 Cr &nbsp;|&nbsp; DIRECT ATTRITION COST: ₹1,826 Cr &nbsp;|&nbsp; BILLING GAP: ₹985 Cr &nbsp;|&nbsp; UTILISATION: 79.5% &nbsp;|&nbsp; SAVINGS @ 9% TARGET: ₹1,680 Cr &nbsp;|&nbsp; CII INDEX: 0.62 &nbsp;|&nbsp; eNPS TARGET: +50 &nbsp;|&nbsp; ACTIVE CLIENTS: 741 &nbsp;|&nbsp; EMPLOYEE COST % REV: ~58% &nbsp;|&nbsp; WAGE INFLATION: 8.8% &nbsp;|&nbsp; LTIM Q4 FY25 CONFIRMED ✔
+    </div>
+  </div>
+  <div class="tb-right">
+    <span id="mktbadge">MARKET OPEN</span>
+    <div style="display:flex;flex-direction:column;align-items:flex-end;gap:1px;">
+      <div id="clock"></div>
+      <div class="sm t-grey" id="dateline"></div>
+    </div>
+  </div>
+</div>
+
+<!-- FUNCTION KEY BAR -->
+<div id="fkbar">
+  <span class="fk active" onclick="goScreen('overview')" data-screen="overview">F1 OVERVIEW</span>
+  <span class="fk" onclick="goScreen('rar')" data-screen="rar">F2 REV@RISK</span>
+  <span class="fk" onclick="goScreen('attrition')" data-screen="attrition">F3 ATTRITION</span>
+  <span class="fk" onclick="goScreen('roadmap')" data-screen="roadmap">F4 ROADMAP</span>
+  <span class="fk" onclick="goScreen('initiatives')" data-screen="initiatives">F5 INITIATIVES</span>
+  <span class="fk" onclick="goScreen('scenarios')" data-screen="scenarios">F6 SCENARIOS</span>
+  <span class="fk" onclick="goScreen('culture')" data-screen="culture">F7 CULTURE</span>
+  <span class="fk" onclick="goScreen('swot')" data-screen="swot">F8 SWOT</span>
+  <div class="fk-sep"></div>
+  <span class="fk" onclick="goScreen('var')" data-screen="var">F9 VAR/CVaR</span>
+  <span class="fk" onclick="goScreen('kpi')" data-screen="kpi">F10 KPIs</span>
+  <span class="fk" onclick="goScreen('help')" data-screen="help">F11 HELP</span>
+</div>
+
+<!-- COMMAND BAR -->
+<div id="cmdbar" style="position:relative;">
+  <span class="cb-label">CMD&gt;</span>
+  <input id="cmdinput" placeholder="Type command e.g. RaR&lt;GO&gt;  ATR&lt;GO&gt;  ROAD&lt;GO&gt;  HELP&lt;GO&gt;" autocomplete="off" spellcheck="false"/>
+  <span class="cb-hint">Press &lt;GO&gt; to execute</span>
+  <div id="cmddropdown"></div>
+</div>
+
+<!-- MAIN LAYOUT -->
+<div id="main">
+
+  <!-- LEFT NAV -->
+  <div id="leftnav">
+    <div class="nav-section">
+      <div class="nav-head">QUICK ACCESS</div>
+      <div class="nav-item active" onclick="goScreen('overview')"><span class="nav-code">OVW</span><span class="nav-label">Overview</span></div>
+      <div class="nav-item" onclick="goScreen('rar')"><span class="nav-code">RAR</span><span class="nav-label">Revenue@Risk</span><span class="nav-badge badge-red">!</span></div>
+      <div class="nav-item" onclick="goScreen('attrition')"><span class="nav-code">ATR</span><span class="nav-label">Attrition Model</span></div>
+      <div class="nav-item" onclick="goScreen('scenarios')"><span class="nav-code">SCN</span><span class="nav-label">Scenarios</span></div>
+    </div>
+    <div class="nav-section">
+      <div class="nav-head">STRATEGY</div>
+      <div class="nav-item" onclick="goScreen('roadmap')"><span class="nav-code">ROAD</span><span class="nav-label">Roadmap</span></div>
+      <div class="nav-item" onclick="goScreen('initiatives')"><span class="nav-code">INIT</span><span class="nav-label">Initiatives</span></div>
+      <div class="nav-item" onclick="goScreen('culture')"><span class="nav-code">CULT</span><span class="nav-label">Culture & CII</span></div>
+    </div>
+    <div class="nav-section">
+      <div class="nav-head">ANALYTICS</div>
+      <div class="nav-item" onclick="goScreen('var')"><span class="nav-code">VAR</span><span class="nav-label">VaR / CVaR</span></div>
+      <div class="nav-item" onclick="goScreen('kpi')"><span class="nav-code">KPIS</span><span class="nav-label">KPI Dashboard</span></div>
+      <div class="nav-item" onclick="goScreen('swot')"><span class="nav-code">SWOT</span><span class="nav-label">SWOT Analysis</span></div>
+    </div>
+    <div class="nav-section">
+      <div class="nav-head">SYSTEM</div>
+      <div class="nav-item" onclick="goScreen('help')"><span class="nav-code">HELP</span><span class="nav-label">Help / Cmds</span></div>
+    </div>
+    <!-- Live mini stats -->
+    <div style="padding:8px;margin-top:8px;border-top:1px solid var(--border2);">
+      <div class="xs t-grey" style="letter-spacing:1px;margin-bottom:6px;">LIVE METRICS</div>
+      <div class="rw-row"><span class="t-grey">Attrition</span><span class="t-red bold">14.4%</span></div>
+      <div class="rw-row"><span class="t-grey">Target</span><span class="t-green bold">9.0%</span></div>
+      <div class="rw-row"><span class="t-grey">RaR ₹Cr</span><span class="t-amber bold">3,701</span></div>
+      <div class="rw-row"><span class="t-grey">Util %</span><span class="t-amber bold">79.5%</span></div>
+      <div class="rw-row"><span class="t-grey">EBIT%</span><span class="t-amber bold">14.5%</span></div>
+      <div class="rw-row"><span class="t-grey">CII</span><span class="t-amber bold">0.62</span></div>
+    </div>
+  </div>
+
+  <!-- CENTRE PANEL -->
+  <div id="centre">
+
+    <!-- ══ OVERVIEW ══ -->
+    <div id="scr-overview" class="screen active">
+      <div class="screen-title anim">
+        <span>LTIMINDTREE — STRATEGIC RaR OVERVIEW <span class="blink t-orange">█</span></span>
+        <span class="st-cmd">OVW &lt;GO&gt; | F1</span>
+      </div>
+
+      <div class="alert anim" style="animation-delay:.1s">
+        <div class="al-head">⚠ CRITICAL RISK SIGNAL</div>
+        <div style="margin-top:3px;font-size:10px;">Attrition at <span class="t-red bold">14.4%</span> vs 9% target — gap of <span class="t-red bold">5.4 pp</span>. Revenue at risk: <span class="t-amber bold">₹3,701 Cr (9.7% of revenue)</span>. Immediate intervention required across Talent, Culture & Leadership pillars.</div>
+      </div>
+
+      <div class="card-grid anim" style="grid-template-columns:repeat(4,1fr);gap:2px;margin-bottom:8px;animation-delay:.2s">
+        <div class="card">
+          <div class="c-label">FY25 Revenue</div>
+          <div class="c-val t-white big">₹38,008</div>
+          <div class="c-sub">Crore | Q4 FY25 ✔</div>
+          <div class="c-badge badge-green">CONFIRMED</div>
+        </div>
+        <div class="card">
+          <div class="c-label">Attrition Rate</div>
+          <div class="c-val t-red big">14.4%</div>
+          <div class="c-sub">TTM | Target: 9.0%</div>
+          <div class="c-badge badge-red">AT RISK</div>
+        </div>
+        <div class="card">
+          <div class="c-label">Total RaR</div>
+          <div class="c-val t-amber big">₹3,701</div>
+          <div class="c-sub">Crore | 9.7% of Rev</div>
+          <div class="c-badge badge-red">CRITICAL</div>
+        </div>
+        <div class="card">
+          <div class="c-label">Savings @ 9%</div>
+          <div class="c-val t-green big">₹1,680</div>
+          <div class="c-sub">Crore potential</div>
+          <div class="c-badge badge-green">OPPORTUNITY</div>
+        </div>
+      </div>
+
+      <div class="card-grid anim" style="grid-template-columns:repeat(4,1fr);gap:2px;margin-bottom:10px;animation-delay:.3s">
+        <div class="card">
+          <div class="c-label">Headcount</div>
+          <div class="c-val t-white med">84,307</div>
+          <div class="c-sub">End of FY25</div>
+        </div>
+        <div class="card">
+          <div class="c-label">EBIT Margin</div>
+          <div class="c-val t-amber med">14.5%</div>
+          <div class="c-sub">↓ from 17.9% FY24</div>
+        </div>
+        <div class="card">
+          <div class="c-label">Utilisation</div>
+          <div class="c-val t-amber med">79.5%</div>
+          <div class="c-sub">Target: 82%+</div>
+        </div>
+        <div class="card">
+          <div class="c-label">Active Clients</div>
+          <div class="c-val t-green med">741</div>
+          <div class="c-sub">+12 vs FY24</div>
+        </div>
+      </div>
+
+      <div class="sdiv anim" style="animation-delay:.35s"><div class="sdiv-label">DUAL STRATEGY</div></div>
+
+      <div class="card-grid anim" style="grid-template-columns:1fr 1fr;gap:4px;animation-delay:.4s">
+        <div class="card" style="border-color:#ff6600;">
+          <div style="font-size:8px;color:var(--orange);letter-spacing:2px;font-weight:700;margin-bottom:6px;">PILLAR 1 — FOUNDATION</div>
+          <div style="font-size:10px;color:var(--white2);line-height:1.6;">Reduce attrition in critical roles → improve career clarity → ensure client continuity. Target: <span class="t-green bold">9% attrition</span> by FY27.</div>
+          <div style="margin-top:8px;">
+            <div style="display:flex;justify-content:space-between;font-size:9px;color:var(--grey);margin-bottom:2px;"><span>Progress to target</span><span class="t-amber">↓5.4pp needed</span></div>
+            <div class="bar-wrap"><div class="bar-fill" style="width:37%;background:var(--orange);"></div></div>
+          </div>
+        </div>
+        <div class="card" style="border-color:#00cc44;">
+          <div style="font-size:8px;color:var(--green);letter-spacing:2px;font-weight:700;margin-bottom:6px;">PILLAR 2 — CULTURE REINFORCE</div>
+          <div style="font-size:10px;color:var(--white2);line-height:1.6;">Transparent leadership + aligned performance expectations + growth approach that protects trust. CII score target: <span class="t-green bold">&gt;0.80</span>.</div>
+          <div style="margin-top:8px;">
+            <div style="display:flex;justify-content:space-between;font-size:9px;color:var(--grey);margin-bottom:2px;"><span>CII Score</span><span class="t-amber">0.62 / 1.00</span></div>
+            <div class="bar-wrap"><div class="bar-fill" style="width:62%;background:var(--green3);"></div></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="sdiv anim" style="animation-delay:.45s"><div class="sdiv-label">EXECUTIVE THESIS</div></div>
+      <div class="anim" style="animation-delay:.5s;font-size:10px;color:var(--white2);line-height:1.8;border-left:2px solid var(--orange);padding-left:10px;">
+        As LTIMindtree scales within a more centralized, performance-driven structure post L&T acquisition, rising attrition and workforce instability threaten <span class="t-amber">margin stability</span>, <span class="t-amber">client confidence</span>, and the <span class="t-amber">cultural identity</span> that once set it apart. The greatest long-term risk is not short-term margin compression — it is the <span class="t-red bold">gradual erosion of institutional identity</span> leading to sustained talent attrition and weakened competitive differentiation.
+      </div>
+    </div>
+
+    <!-- ══ RaR SCREEN ══ -->
+    <div id="scr-rar" class="screen">
+      <div class="screen-title anim"><span>REVENUE AT RISK — FULL DECOMPOSITION</span><span class="st-cmd">RAR &lt;GO&gt; | F2</span></div>
+
+      <div class="anim" style="animation-delay:.1s;margin-bottom:8px;">
+        <div class="xs t-orange" style="letter-spacing:2px;margin-bottom:6px;">ATTRITION COST WATERFALL (₹ CRORE) — FY2025</div>
+        <div id="waterfall"></div>
+      </div>
+
+      <div class="sdiv anim" style="animation-delay:.3s"><div class="sdiv-label">FULL RaR BREAKDOWN</div></div>
+
+      <table class="bb-table anim" style="animation-delay:.35s">
+        <thead><tr>
+          <th>RISK COMPONENT</th><th>FORMULA / DRIVER</th>
+          <th class="num">FY25 CURRENT</th><th class="num">@ 9% TARGET</th><th class="num">SAVINGS</th><th>PRIORITY</th>
+        </tr></thead>
+        <tbody>
+          <tr><td class="bold">Recruitment & Hiring</td><td class="t-grey">12,140 exits × ₹3.52L</td><td class="num">₹427 Cr</td><td class="num t-green">₹267 Cr</td><td class="num t-green">₹160 Cr</td><td class="t-red">🔴 Critical</td></tr>
+          <tr><td class="bold">Onboarding & Training</td><td class="t-grey">12,140 exits × ₹2.40L</td><td class="num">₹291 Cr</td><td class="num t-green">₹182 Cr</td><td class="num t-green">₹109 Cr</td><td class="t-red">🔴 Critical</td></tr>
+          <tr><td class="bold">Productivity Loss (Leaver)</td><td class="t-grey">12,140 exits × ₹2.72L</td><td class="num">₹330 Cr</td><td class="num t-green">₹207 Cr</td><td class="num t-green">₹124 Cr</td><td class="t-red">🔴 Critical</td></tr>
+          <tr><td class="bold">Productivity Ramp (New Hire)</td><td class="t-grey">12,140 exits × ₹4.00L</td><td class="num">₹486 Cr</td><td class="num t-green">₹304 Cr</td><td class="num t-green">₹182 Cr</td><td class="t-red">🔴 Critical</td></tr>
+          <tr><td class="bold">Knowledge & Disruption</td><td class="t-grey">12,140 exits × ₹1.60L</td><td class="num">₹194 Cr</td><td class="num t-green">₹122 Cr</td><td class="num t-green">₹73 Cr</td><td class="neut">🟡 High</td></tr>
+          <tr><td class="bold">Admin & HR Processing</td><td class="t-grey">12,140 exits × ₹0.80L</td><td class="num">₹97 Cr</td><td class="num t-green">₹61 Cr</td><td class="num t-green">₹36 Cr</td><td class="neut">🟡 High</td></tr>
+          <tr style="background:rgba(255,102,0,.05)"><td class="bold t-orange">DIRECT ATTRITION COST</td><td class="t-grey">94% × CTC × exits</td><td class="num bold t-orange">₹1,826 Cr</td><td class="num bold t-green">₹1,143 Cr</td><td class="num bold t-green">₹683 Cr</td><td class="t-red bold">CRITICAL</td></tr>
+          <tr><td class="bold">Billing Gap (Vacancy)</td><td class="t-grey">45d × ₹18,033/day × exits</td><td class="num">₹985 Cr</td><td class="num t-green">₹616 Cr</td><td class="num t-green">₹369 Cr</td><td class="t-red">🔴 Critical</td></tr>
+          <tr><td class="bold">Utilisation Leakage</td><td class="t-grey">1.5pp drop × ₹380 Cr/pp</td><td class="num">₹570 Cr</td><td class="num t-green">₹0 Cr</td><td class="num t-green">₹570 Cr</td><td class="t-red">🔴 Critical</td></tr>
+          <tr><td class="bold">Client Confidence Erosion</td><td class="t-grey">Prob-weighted portfolio risk</td><td class="num">₹1,050 Cr</td><td class="num t-green">₹400 Cr</td><td class="num t-green">₹650 Cr</td><td class="t-red">🔴 Critical</td></tr>
+          <tr><td class="bold">Cultural Dilution</td><td class="t-grey">eNPS/CSAT correlation est.</td><td class="num">₹280 Cr</td><td class="num t-green">₹80 Cr</td><td class="num t-green">₹200 Cr</td><td class="neut">🟡 High</td></tr>
+          <tr><td class="bold t-red">(–) Retention Investment</td><td class="t-grey">₹80 Cr bonus + ₹35 Cr L&D</td><td class="num t-red">(₹115 Cr)</td><td class="num t-red">(₹115 Cr)</td><td class="num t-grey">—</td><td class="t-blue">Mitigation</td></tr>
+          <tr style="background:rgba(255,102,0,.08)"><td class="bold t-amber">GROSS RaR (before mitigation)</td><td class="t-grey">All risks combined</td><td class="num bold t-amber">₹4,711 Cr</td><td class="num bold t-green">₹2,239 Cr</td><td class="num bold t-green">₹2,472 Cr</td><td class="t-red bold">—</td></tr>
+          <tr style="background:rgba(0,204,68,.05)"><td class="bold t-green">NET RaR (after retention spend)</td><td class="t-grey">Gross RaR – Retention cost</td><td class="num bold t-amber">₹3,701 Cr</td><td class="num bold t-green">₹1,024 Cr</td><td class="num bold t-green">₹2,677 Cr</td><td class="t-green bold">NET SAVE</td></tr>
+          <tr style="background:rgba(0,204,68,.05)"><td class="bold t-green">EBIT Uplift (40% flow-through)</td><td class="t-grey">₹2,677 Cr × 40%</td><td class="num">—</td><td class="num bold t-green">+₹1,071 Cr</td><td class="num bold t-green">+2.8pp margin</td><td class="t-green bold">UPSIDE</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- ══ ATTRITION SCREEN ══ -->
+    <div id="scr-attrition" class="screen">
+      <div class="screen-title anim"><span>ATTRITION DEEP DIVE — PATH TO 9%</span><span class="st-cmd">ATR &lt;GO&gt; | F3</span></div>
+
+      <div class="card-grid anim" style="grid-template-columns:repeat(3,1fr);gap:2px;margin-bottom:8px;animation-delay:.1s">
+        <div class="card" style="border-color:var(--red)">
+          <div class="c-label">CURRENT ATTRITION</div>
+          <div class="c-val huge t-red glow-r">14.4%</div>
+          <div class="c-sub">12,140 employees/yr leaving</div>
+        </div>
+        <div class="card" style="border-color:var(--amber)">
+          <div class="c-label">INDUSTRY AVERAGE</div>
+          <div class="c-val huge t-amber">15.1%</div>
+          <div class="c-sub">Deloitte India Talent 2024</div>
+        </div>
+        <div class="card" style="border-color:var(--green)">
+          <div class="c-label">TARGET (FY27)</div>
+          <div class="c-val huge t-green glow-g">9.0%</div>
+          <div class="c-sub">NASSCOM healthy target</div>
+        </div>
+      </div>
+
+      <div class="sdiv anim" style="animation-delay:.15s"><div class="sdiv-label">ATTRITION COST STRUCTURE — SHRM/MERCER/GALLUP</div></div>
+
+      <table class="bb-table anim" style="animation-delay:.2s;margin-bottom:8px">
+        <thead><tr><th>COST TYPE</th><th>% OF SALARY</th><th class="num">₹ PER LEAVER</th><th class="num">TOTAL FY25</th><th>CONFIDENCE</th><th>SOURCE</th></tr></thead>
+        <tbody>
+          <tr><td>Recruitment & Hiring</td><td><span class="t-amber">22%</span></td><td class="num">₹3.52L</td><td class="num t-amber">₹427 Cr</td><td class="t-green">95%</td><td class="t-grey sm">SHRM/Mercer 2024</td></tr>
+          <tr><td>Onboarding & Training</td><td><span class="t-amber">15%</span></td><td class="num">₹2.40L</td><td class="num t-amber">₹291 Cr</td><td class="t-green">90%</td><td class="t-grey sm">NASSCOM-Deloitte</td></tr>
+          <tr><td>Productivity Loss (Leaver)</td><td><span class="t-amber">17%</span></td><td class="num">₹2.72L</td><td class="num t-amber">₹330 Cr</td><td class="t-amber">85%</td><td class="t-grey sm">McKinsey Analytics</td></tr>
+          <tr><td>Productivity Ramp (New)</td><td><span class="t-amber">25%</span></td><td class="num">₹4.00L</td><td class="num t-amber">₹486 Cr</td><td class="t-green">90%</td><td class="t-grey sm">SHRM/Gallup 2024</td></tr>
+          <tr><td>Knowledge & Disruption</td><td><span class="t-amber">10%</span></td><td class="num">₹1.60L</td><td class="num t-amber">₹194 Cr</td><td class="t-red">75%</td><td class="t-grey sm">Gartner HR Research</td></tr>
+          <tr><td>Admin & HR Processing</td><td><span class="t-amber">5%</span></td><td class="num">₹0.80L</td><td class="num t-amber">₹97 Cr</td><td class="t-amber">80%</td><td class="t-grey sm">NASSCOM Benchmark</td></tr>
+          <tr style="background:rgba(255,102,0,.07)"><td class="bold t-orange">TOTAL</td><td class="bold t-orange">94%</td><td class="num bold t-orange">₹15.04L</td><td class="num bold t-orange">₹1,826 Cr</td><td class="t-green bold">~88%</td><td class="t-grey sm">Gallup mid-point</td></tr>
+        </tbody>
+      </table>
+
+      <div class="sdiv anim" style="animation-delay:.25s"><div class="sdiv-label">ATTRITION SENSITIVITY — ₹ CR COST vs RATE</div></div>
+      <div class="anim" style="animation-delay:.3s" id="sens-chart"></div>
+
+      <div class="sdiv anim" style="animation-delay:.35s"><div class="sdiv-label">ROOT CAUSE ANALYSIS</div></div>
+      <div class="card-grid anim" style="grid-template-columns:1fr 1fr;gap:4px;animation-delay:.4s">
+        <div class="card">
+          <div class="c-label">SYSTEMIC DISCONNECT</div>
+          <div style="font-size:10px;color:var(--white2);line-height:1.7;margin-top:4px;">
+            Post-merger standardization (Hard S) eroding values-driven people-first culture (Soft S). Employees pushed toward utilization targets without a clear cultural narrative from leadership.
+            <br><br><span class="t-red bold">CII Formula:</span><br>
+            <span class="t-amber">CII = Project Operating Margin ÷ (Attrition Rate × Avg Hiring Cost)</span>
+          </div>
+        </div>
+        <div class="card">
+          <div class="c-label">PRIMARY RESEARCH — 150 HR RESPONDENTS</div>
+          <div style="font-size:10px;margin-top:4px;">
+            <div class="rw-row"><span class="t-grey">HR systems standardized</span><span class="t-amber">24/50 score</span></div>
+            <div class="rw-row"><span class="t-grey">Leaders show sensitivity</span><span class="t-amber">20.7/50</span></div>
+            <div class="rw-row"><span class="t-grey">Formal HR processes exist</span><span class="t-amber">18.7/50</span></div>
+            <div class="rw-row"><span class="t-grey">HR supports leaders</span><span class="t-amber">19.3/50</span></div>
+            <div class="rw-row"><span class="t-grey">HC as Strategic Asset ↔ Value Preservation</span><span class="t-green bold">r=0.56</span></div>
+            <div class="rw-row"><span class="t-grey">Leadership readiness</span><span class="t-amber">r=0.33</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══ ROADMAP SCREEN ══ -->
+    <div id="scr-roadmap" class="screen">
+      <div class="screen-title anim"><span>IMPLEMENTATION ROADMAP — 9% ATTRITION TARGET</span><span class="st-cmd">ROAD &lt;GO&gt; | F4</span></div>
+
+      <div class="alert ok anim" style="animation-delay:.05s">
+        <div class="al-head">✔ STRATEGIC OBJECTIVE</div>
+        <div style="margin-top:3px;font-size:10px;">Reduce voluntary attrition from <span class="t-red bold">14.4% → 9%</span> over 24 months. Protect <span class="t-green bold">₹1,680 Cr</span> revenue. Add <span class="t-green bold">+1.9% EBIT margin</span> uplift. Improve utilisation to <span class="t-green bold">82%+</span>.</div>
+      </div>
+
+      <div class="anim" style="animation-delay:.1s;margin-bottom:10px;">
+        <div class="xs t-orange" style="letter-spacing:2px;margin-bottom:8px;">PHASED GANTT — 24 MONTH PLAN</div>
+        <table class="bb-table">
+          <thead><tr><th>INITIATIVE</th><th>PHASE</th><th>TIMELINE</th><th>RaR SAVED</th><th>COST</th><th>ROI</th><th>OWNER</th><th>STATUS</th></tr></thead>
+          <tbody>
+            <tr><td class="bold">Retention Emergency Programme</td><td class="t-orange">P1</td><td>0–3M</td><td class="num t-green">₹800 Cr</td><td class="num">₹45 Cr</td><td class="num t-green">17.8x</td><td>CHRO</td><td class="t-red bold blink">URGENT</td></tr>
+            <tr><td class="bold">Cultural Audit (McKinsey/GT)</td><td class="t-orange">P1</td><td>0–3M</td><td class="num t-green">₹400 Cr</td><td class="num">₹20 Cr</td><td class="num t-green">20.0x</td><td>CEO</td><td class="t-red bold blink">URGENT</td></tr>
+            <tr><td class="bold">Key Account Talent Lock-in</td><td class="t-orange">P1</td><td>1–3M</td><td class="num t-green">₹650 Cr</td><td class="num">₹30 Cr</td><td class="num t-green">21.7x</td><td>CRO</td><td class="t-red bold blink">URGENT</td></tr>
+            <tr><td class="bold">Manager Culture Bridge Training</td><td class="t-orange">P1</td><td>2–4M</td><td class="num t-green">₹200 Cr</td><td class="num">₹15 Cr</td><td class="num t-green">13.3x</td><td>L&D</td><td class="t-amber">HIGH</td></tr>
+            <tr><td class="bold">Internal Talent Marketplace (ITM)</td><td class="t-amber">P2</td><td>3–9M</td><td class="num t-green">₹750 Cr</td><td class="num">₹35 Cr</td><td class="num t-green">21.4x</td><td>COO</td><td class="t-amber">HIGH</td></tr>
+            <tr><td class="bold">Strategic Townhalls (monthly)</td><td class="t-amber">P2</td><td>3–6M</td><td class="num t-green">₹350 Cr</td><td class="num">₹18 Cr</td><td class="num t-green">19.4x</td><td>CEO</td><td class="t-amber">HIGH</td></tr>
+            <tr><td class="bold">Values-Linked Performance Model</td><td class="t-amber">P2</td><td>4–9M</td><td class="num t-green">₹500 Cr</td><td class="num">₹25 Cr</td><td class="num t-green">20.0x</td><td>CHRO</td><td class="t-amber">HIGH</td></tr>
+            <tr><td class="bold">Client SLA Stability Programme</td><td class="t-amber">P2</td><td>4–8M</td><td class="num t-green">₹600 Cr</td><td class="num">₹22 Cr</td><td class="num t-green">27.3x</td><td>CRO</td><td class="t-amber">HIGH</td></tr>
+            <tr><td class="bold">AI-Powered Attrition Predictor</td><td class="t-blue">P3</td><td>6–12M</td><td class="num t-green">₹400 Cr</td><td class="num">₹40 Cr</td><td class="num t-green">10.0x</td><td>CDO</td><td class="t-grey">PLAN</td></tr>
+            <tr><td class="bold">Leadership Pipeline Programme</td><td class="t-blue">P3</td><td>6–18M</td><td class="num t-green">₹300 Cr</td><td class="num">₹28 Cr</td><td class="num t-green">10.7x</td><td>CHRO</td><td class="t-grey">PLAN</td></tr>
+            <tr><td class="bold">Live Cultural Index Dashboard</td><td class="t-blue">P3</td><td>9–15M</td><td class="num t-green">₹250 Cr</td><td class="num">₹15 Cr</td><td class="num t-green">16.7x</td><td>CDO</td><td class="t-grey">PLAN</td></tr>
+            <tr><td class="bold">Long-term EVP Architecture</td><td class="t-blue">P3</td><td>12–24M</td><td class="num t-green">₹450 Cr</td><td class="num">₹50 Cr</td><td class="num t-green">9.0x</td><td>CEO</td><td class="t-grey">PLAN</td></tr>
+            <tr style="background:rgba(0,204,68,.06)"><td class="bold t-green">TOTAL — ALL PHASES</td><td>—</td><td>0–24M</td><td class="num bold t-green">₹5,650 Cr</td><td class="num bold t-green">₹343 Cr</td><td class="num bold t-green">16.5x</td><td>—</td><td class="t-green bold">ON TRACK</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="sdiv anim" style="animation-delay:.3s"><div class="sdiv-label">ATTRITION REDUCTION TRAJECTORY</div></div>
+      <div class="card-grid anim" style="grid-template-columns:repeat(5,1fr);gap:2px;animation-delay:.35s">
+        <div class="card" style="text-align:center"><div class="c-label">Q1 FY26</div><div class="c-val t-red med">14.4%</div><div class="c-sub">Baseline</div></div>
+        <div class="card" style="text-align:center"><div class="c-label">Q2 FY26</div><div class="c-val t-amber med">13.0%</div><div class="c-sub">P1 impact</div></div>
+        <div class="card" style="text-align:center"><div class="c-label">Q3 FY26</div><div class="c-val t-amber med">11.5%</div><div class="c-sub">P2 kicks in</div></div>
+        <div class="card" style="text-align:center"><div class="c-label">Q4 FY26</div><div class="c-val t-amber med">10.2%</div><div class="c-sub">P2 full effect</div></div>
+        <div class="card" style="text-align:center;border-color:var(--green)"><div class="c-label">FY27 TARGET</div><div class="c-val t-green med bold">9.0%</div><div class="c-sub">✔ Goal achieved</div></div>
+      </div>
+    </div>
+
+    <!-- ══ INITIATIVES SCREEN ══ -->
+    <div id="scr-initiatives" class="screen">
+      <div class="screen-title anim"><span>KEY INITIATIVES — ITM + TOWNHALLS + CULTURAL AUDIT</span><span class="st-cmd">INIT &lt;GO&gt; | F5</span></div>
+
+      <div class="card-grid anim" style="grid-template-columns:1fr 1fr;gap:4px;margin-bottom:8px;animation-delay:.1s">
+        <div class="card" style="border-color:var(--orange)">
+          <div style="font-size:9px;color:var(--orange);font-weight:700;letter-spacing:2px;margin-bottom:6px;">INTERNAL TALENT MARKETPLACE (ITM)</div>
+          <div style="font-size:10px;color:var(--white2);line-height:1.7;">
+            Bridges performance acceleration and cultural continuity. Replaces top-down standardization with a <span class="t-amber">transparent, market-driven</span> approach that rewards employee initiative.<br><br>
+            <span class="t-green bold">Enables 70:20:10 Learning Framework</span><br>
+            <span class="t-grey">70% on-the-job | 20% peer learning | 10% formal training</span><br><br>
+            Cross-company cohorts (bi-weekly) — safe spaces for cultural dialogue.
+          </div>
+          <div class="sdiv" style="margin:8px 0 6px"><div class="sdiv-label" style="background:var(--panel2)">KPI METRICS</div></div>
+          <div class="rw-row"><span class="t-grey">Talent Velocity (TV)</span><span class="t-amber">Days to fill internally</span></div>
+          <div class="rw-row"><span class="t-grey">HTR Formula</span><span class="t-amber">(Leavers ÷ Headcount) × 100</span></div>
+          <div class="rw-row"><span class="t-grey">Impact on RaR</span><span class="t-green bold">₹750 Cr saved</span></div>
+        </div>
+        <div class="card" style="border-color:var(--blue)">
+          <div style="font-size:9px;color:var(--blue2);font-weight:700;letter-spacing:2px;margin-bottom:6px;">STRATEGIC TOWNHALLS</div>
+          <div style="font-size:10px;color:var(--white2);line-height:1.7;">
+            Eliminates the <span class="t-red">"Lack of Clarity in daily procedures"</span> — the #1 driver of cultural attrition post-merger. Provides consistent internal narrative aligning financial ambition with cultural preservation.<br><br>
+            <span class="t-amber bold">Format:</span> Monthly CEO-led + quarterly all-hands. Role clarity Q&A. Financial transparency. Culture score updates.<br><br>
+            <span class="t-green bold">KPI Link:</span> Drives Headcount Turnover Ratio ↓ by rebuilding Leadership Credibility.
+          </div>
+          <div class="sdiv" style="margin:8px 0 6px"><div class="sdiv-label" style="background:var(--panel2)">IMPACT</div></div>
+          <div class="rw-row"><span class="t-grey">RaR protected</span><span class="t-green bold">₹350 Cr</span></div>
+          <div class="rw-row"><span class="t-grey">eNPS target</span><span class="t-green bold">+50 (from ~30)</span></div>
+        </div>
+      </div>
+
+      <div class="card-grid anim" style="grid-template-columns:1fr 1fr;gap:4px;animation-delay:.2s">
+        <div class="card" style="border-color:var(--green)">
+          <div style="font-size:9px;color:var(--green);font-weight:700;letter-spacing:2px;margin-bottom:6px;">CULTURAL COMPOSITE SCORE (CCS)</div>
+          <div style="font-size:10px;color:var(--white2);line-height:1.7;">Annual independent audit (McKinsey / Grant Thornton). Five KPI inputs, manager-linked accountability.<br><br></div>
+          <div class="rw-row"><span class="t-grey">Employee Affective Commitment</span><span class="t-amber">Weight: 25%</span></div>
+          <div class="rw-row"><span class="t-grey">Role Clarity & Accountability</span><span class="t-amber">Weight: 25%</span></div>
+          <div class="rw-row"><span class="t-grey">Cross-Functional Quality</span><span class="t-amber">Weight: 20%</span></div>
+          <div class="rw-row"><span class="t-grey">Leadership Trust</span><span class="t-amber">Weight: 20%</span></div>
+          <div class="rw-row"><span class="t-grey">Change Readiness</span><span class="t-amber">Weight: 10%</span></div>
+          <div style="margin-top:6px;font-size:9px;color:var(--grey);">If dept score &lt; benchmark for 2 cycles → mandatory 30-day review. 10–15% leadership bonus linked to improvement.</div>
+        </div>
+        <div class="card" style="border-color:var(--amber)">
+          <div style="font-size:9px;color:var(--amber);font-weight:700;letter-spacing:2px;margin-bottom:6px;">M&A CULTURAL INTEGRATION EVIDENCE</div>
+          <div style="font-size:10px;color:var(--white2);line-height:1.7;margin-bottom:8px;">McKinsey: Cultural management directly drives synergy capture.</div>
+          <div class="rw-row"><span class="t-grey">Culture-managed → Cost Synergies</span><span class="t-green bold">56% achieve</span></div>
+          <div class="rw-row"><span class="t-grey">Poorly managed → Cost Synergies</span><span class="t-red bold">43% achieve</span></div>
+          <div class="rw-row"><span class="t-grey">Deals citing cultural issues</span><span class="t-red bold">65% of all deals</span></div>
+          <div class="rw-row"><span class="t-grey">LTM current cultural position</span><span class="t-red bold">Weak Perf / Str. Align</span></div>
+          <div class="rw-row"><span class="t-grey">Target cultural position</span><span class="t-green bold">Strong Perf / Str. Align</span></div>
+          <div style="margin-top:6px;font-size:9px;color:var(--grey);">Source: PwC Creating Value Beyond the Deal | McKinsey M&A Capabilities Survey</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══ SCENARIOS SCREEN ══ -->
+    <div id="scr-scenarios" class="screen">
+      <div class="screen-title anim"><span>SCENARIO SIMULATOR — LIVE ATTRITION MODEL</span><span class="st-cmd">SCN &lt;GO&gt; | F6</span></div>
+
+      <div class="anim" style="animation-delay:.1s;margin-bottom:8px;padding:10px;background:var(--panel2);border:1px solid var(--border2);">
+        <div class="xs t-orange" style="letter-spacing:2px;margin-bottom:10px;">INTERACTIVE SCENARIO CONTROLS</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;">
+          <div>
+            <div class="xs t-grey" style="margin-bottom:6px;">ATTRITION RATE: <span class="t-amber bold" id="scn-atr-val">14.4%</span></div>
+            <input type="range" class="bb-slider" min="8" max="22" step="0.1" value="14.4" id="scn-atr" oninput="updateScenario()">
+            <div style="display:flex;justify-content:space-between;font-size:8px;color:var(--grey);margin-top:2px;"><span>8%</span><span>9% TGT</span><span>15.1% IND</span><span>22%</span></div>
+          </div>
+          <div>
+            <div class="xs t-grey" style="margin-bottom:6px;">UTILISATION RATE: <span class="t-amber bold" id="scn-util-val">79.5%</span></div>
+            <input type="range" class="bb-slider" min="70" max="90" step="0.5" value="79.5" id="scn-util" oninput="updateScenario()">
+            <div style="display:flex;justify-content:space-between;font-size:8px;color:var(--grey);margin-top:2px;"><span>70%</span><span>82% TGT</span><span>90%</span></div>
+          </div>
+          <div>
+            <div class="xs t-grey" style="margin-bottom:6px;">RETENTION INVESTMENT (₹ Cr): <span class="t-amber bold" id="scn-inv-val">115</span></div>
+            <input type="range" class="bb-slider" min="0" max="300" step="5" value="115" id="scn-inv" oninput="updateScenario()">
+            <div style="display:flex;justify-content:space-between;font-size:8px;color:var(--grey);margin-top:2px;"><span>₹0</span><span>₹115</span><span>₹300</span></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card-grid anim" style="grid-template-columns:repeat(4,1fr);gap:2px;margin-bottom:8px;animation-delay:.15s" id="scn-cards">
+        <div class="card"><div class="c-label">Direct Attrition Cost</div><div class="c-val t-amber med" id="scn-dacost">₹1,826 Cr</div><div class="c-sub">94% × CTC × exits</div></div>
+        <div class="card"><div class="c-label">Total Revenue@Risk</div><div class="c-val t-red med" id="scn-rar">₹3,701 Cr</div><div class="c-sub">All components</div></div>
+        <div class="card"><div class="c-label">Risk-Adj Revenue</div><div class="c-val t-white med" id="scn-adjrev">₹34,307 Cr</div><div class="c-sub">After all risks</div></div>
+        <div class="card"><div class="c-label">EBIT Uplift</div><div class="c-val t-green med" id="scn-ebit">—</div><div class="c-sub">vs baseline</div></div>
+      </div>
+
+      <div class="sdiv anim" style="animation-delay:.2s"><div class="sdiv-label">COMPARISON TABLE — KEY SCENARIOS</div></div>
+      <table class="bb-table anim" style="animation-delay:.25s">
+        <thead><tr><th>SCENARIO</th><th>ATTRITION</th><th class="num">LEAVERS</th><th class="num">DIRECT COST</th><th class="num">TOTAL RaR</th><th class="num">SAVINGS vs BASE</th><th>SIGNAL</th></tr></thead>
+        <tbody>
+          <tr style="background:rgba(0,204,68,.05)"><td class="bold t-green">🎯 9% Target (FY27)</td><td class="t-green bold">9.0%</td><td class="num t-green">7,588</td><td class="num t-green">₹1,143 Cr</td><td class="num t-green">₹1,024 Cr</td><td class="num t-green bold">+₹2,677 Cr</td><td class="t-green bold">TARGET</td></tr>
+          <tr><td class="bold t-green">Best-in-Class</td><td class="t-green">10.0%</td><td class="num">8,431</td><td class="num">₹1,268 Cr</td><td class="num">₹1,312 Cr</td><td class="num t-green">+₹2,389 Cr</td><td class="t-green">OPTIMAL</td></tr>
+          <tr><td class="bold t-amber">Industry Avg</td><td class="t-amber">12.0%</td><td class="num">10,117</td><td class="num">₹1,521 Cr</td><td class="num">₹2,019 Cr</td><td class="num t-amber">+₹1,682 Cr</td><td class="t-amber">MODERATE</td></tr>
+          <tr style="background:rgba(255,102,0,.05)"><td class="bold t-orange">📍 Current (FY25)</td><td class="t-red bold">14.4%</td><td class="num t-red">12,140</td><td class="num t-red">₹1,826 Cr</td><td class="num t-red">₹3,701 Cr</td><td class="num t-grey">Baseline</td><td class="t-red bold blink">CRITICAL</td></tr>
+          <tr><td class="bold t-red">Stress Scenario</td><td class="t-red">18.0%</td><td class="num t-red">15,175</td><td class="num t-red">₹2,282 Cr</td><td class="num t-red">₹5,118 Cr</td><td class="num t-red">-₹1,417 Cr</td><td class="t-red">HIGH RISK</td></tr>
+          <tr><td class="bold t-red">Critical Scenario</td><td class="t-red">22.0%</td><td class="num t-red">18,547</td><td class="num t-red">₹2,788 Cr</td><td class="num t-red">₹7,102 Cr</td><td class="num t-red">-₹3,401 Cr</td><td class="t-red bold">CRISIS</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- ══ CULTURE SCREEN ══ -->
+    <div id="scr-culture" class="screen">
+      <div class="screen-title anim"><span>CULTURE & CII — INSTITUTIONAL IDENTITY MONITOR</span><span class="st-cmd">CULT &lt;GO&gt; | F7</span></div>
+
+      <div class="card-grid anim" style="grid-template-columns:repeat(4,1fr);gap:2px;margin-bottom:8px;animation-delay:.1s">
+        <div class="card"><div class="c-label">CII Score (Current)</div><div class="c-val t-amber med">0.62</div><div class="c-sub">Target: &gt;0.80</div></div>
+        <div class="card"><div class="c-label">eNPS</div><div class="c-val t-amber med">~30</div><div class="c-sub">Target: +50</div></div>
+        <div class="card"><div class="c-label">Cultural RaR</div><div class="c-val t-red med">₹280 Cr</div><div class="c-sub">Dilution impact</div></div>
+        <div class="card" style="border-color:var(--green)"><div class="c-label">Audit Cycle</div><div class="c-val t-green med">Annual</div><div class="c-sub">McKinsey / GT</div></div>
+      </div>
+
+      <div class="sdiv anim" style="animation-delay:.15s"><div class="sdiv-label">CII = CULTURAL INTEGRITY INDEX</div></div>
+      <div class="card anim" style="animation-delay:.2s;margin-bottom:8px;border-color:var(--orange)">
+        <div style="font-size:10px;color:var(--white2);line-height:1.8;">
+          <span class="t-amber bold">Formula:</span> <span class="t-orange bold">CII = Project Operating Margin ÷ (Attrition Rate × Average Hiring Cost)</span><br>
+          The CII treats culture as a <span class="t-amber">monitored operational variable</span>, not a symbolic value statement. A declining CII signals that attrition costs are outpacing the margin benefits of performance discipline — the classic post-merger cultural erosion trap.<br><br>
+          <span class="t-green bold">Current CII: 0.62</span> — Below threshold. Indicates cultural erosion actively destroying margin value. <span class="t-red">If untreated → sustained attrition loop → weakened competitive differentiation.</span>
+        </div>
+      </div>
+
+      <div class="card-grid anim" style="grid-template-columns:1fr 1fr;gap:4px;animation-delay:.25s">
+        <div class="card">
+          <div class="c-label">4-QUADRANT MATRIX — LTM POSITION</div>
+          <div style="position:relative;width:100%;height:140px;border:1px solid var(--border2);margin-top:8px;">
+            <div style="position:absolute;top:0;left:50%;width:1px;height:100%;background:var(--border3);"></div>
+            <div style="position:absolute;top:50%;left:0;width:100%;height:1px;background:var(--border3);"></div>
+            <div style="position:absolute;top:4px;left:4px;font-size:8px;color:var(--grey);">Weak Perf</div>
+            <div style="position:absolute;top:4px;right:4px;font-size:8px;color:var(--grey);">Strong Perf</div>
+            <div style="position:absolute;bottom:4px;left:4px;font-size:8px;color:var(--grey);">Weak Align</div>
+            <div style="position:absolute;top:4px;left:25%;font-size:8px;color:var(--grey);">Strong Align</div>
+            <!-- LTM current: Weak Perf + Strong Align = top-left quadrant -->
+            <div style="position:absolute;top:30%;left:15%;font-size:8px;color:var(--orange);font-weight:700;">📍 LTM NOW</div>
+            <!-- Target: Strong Perf + Strong Align = top-right -->
+            <div style="position:absolute;top:25%;right:10%;font-size:8px;color:var(--green);font-weight:700;">🎯 TARGET</div>
+            <!-- Arrow -->
+            <div style="position:absolute;top:35%;left:28%;font-size:14px;color:var(--amber);">→</div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="c-label">CULTURAL COMPOSITE SCORE INPUTS</div>
+          <div style="margin-top:6px;">
+            <div style="margin-bottom:6px;">
+              <div style="display:flex;justify-content:space-between;font-size:9px;margin-bottom:2px;"><span class="t-white">Employee Affective Commitment</span><span class="t-amber">58/100</span></div>
+              <div class="bar-wrap"><div class="bar-fill" style="width:58%;background:var(--amber);"></div></div>
+            </div>
+            <div style="margin-bottom:6px;">
+              <div style="display:flex;justify-content:space-between;font-size:9px;margin-bottom:2px;"><span class="t-white">Role Clarity & Accountability</span><span class="t-amber">52/100</span></div>
+              <div class="bar-wrap"><div class="bar-fill" style="width:52%;background:var(--amber);"></div></div>
+            </div>
+            <div style="margin-bottom:6px;">
+              <div style="display:flex;justify-content:space-between;font-size:9px;margin-bottom:2px;"><span class="t-white">Cross-Functional Quality</span><span class="t-amber">65/100</span></div>
+              <div class="bar-wrap"><div class="bar-fill" style="width:65%;background:var(--amber);"></div></div>
+            </div>
+            <div style="margin-bottom:6px;">
+              <div style="display:flex;justify-content:space-between;font-size:9px;margin-bottom:2px;"><span class="t-white">Leadership Trust</span><span class="t-red">48/100</span></div>
+              <div class="bar-wrap"><div class="bar-fill" style="width:48%;background:var(--red3);"></div></div>
+            </div>
+            <div style="margin-bottom:6px;">
+              <div style="display:flex;justify-content:space-between;font-size:9px;margin-bottom:2px;"><span class="t-white">Change Readiness</span><span class="t-amber">60/100</span></div>
+              <div class="bar-wrap"><div class="bar-fill" style="width:60%;background:var(--amber);"></div></div>
+            </div>
+            <div style="margin-top:6px;border-top:1px solid var(--border2);padding-top:6px;">
+              <div style="display:flex;justify-content:space-between;font-size:9px;"><span class="t-orange bold">COMPOSITE SCORE</span><span class="t-amber bold">56.6 / 100</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══ SWOT SCREEN ══ -->
+    <div id="scr-swot" class="screen">
+      <div class="screen-title anim"><span>SWOT ANALYSIS — LTIMindtree POST-MERGER</span><span class="st-cmd">SWOT &lt;GO&gt; | F8</span></div>
+
+      <div class="card-grid anim" style="grid-template-columns:1fr 1fr;gap:4px;animation-delay:.1s">
+        <div class="card" style="border-color:var(--green)">
+          <div style="font-size:9px;color:var(--green);letter-spacing:2px;font-weight:700;margin-bottom:6px;">S — STRENGTHS</div>
+          <div style="font-size:10px;color:var(--white2);line-height:1.8;">
+            ▸ Backed by <span class="t-white bold">L&T Group</span> — massive enterprise bidding power<br>
+            ▸ High agility + <span class="t-white bold">"people-first"</span> legacy culture (Mindtree)<br>
+            ▸ Deep expertise in Digital Transformation, Cloud, Data Analytics<br>
+            ▸ Strong CMT vertical presence<br>
+            ▸ Full-stack portfolio: ERP + Customer Experience + Digital Front-end<br>
+            ▸ Vertical diversification: BFSI + Media/Tech leadership<br>
+            ▸ Scaled to bid for Mega Deals (<span class="t-amber">$500M+</span>)<br>
+            ▸ Robust global client base (741 active clients)
+          </div>
+        </div>
+        <div class="card" style="border-color:var(--red)">
+          <div style="font-size:9px;color:var(--red2);letter-spacing:2px;font-weight:700;margin-bottom:6px;">W — WEAKNESSES</div>
+          <div style="font-size:10px;color:var(--white2);line-height:1.8;">
+            ▸ <span class="t-red bold">High employee turnover (14.4%)</span> — below industry but above target<br>
+            ▸ Fragmented founder ownership (~13.3% only)<br>
+            ▸ Post-merger <span class="t-red bold">cultural identity erosion</span><br>
+            ▸ Lack of clarity in daily procedures (primary research finding)<br>
+            ▸ Severe lack of communication and leadership post-merger<br>
+            ▸ EBIT margin decline: <span class="t-red bold">17.9% → 14.5%</span><br>
+            ▸ System optimized for financial accountability at expense of continuity<br>
+            ▸ Lower R&D investment vs Tier-1 competitors
+          </div>
+        </div>
+        <div class="card" style="border-color:var(--blue)">
+          <div style="font-size:9px;color:var(--blue2);letter-spacing:2px;font-weight:700;margin-bottom:6px;">O — OPPORTUNITIES</div>
+          <div style="font-size:10px;color:var(--white2);line-height:1.8;">
+            ▸ Increasing demand for <span class="t-white bold">end-to-end digital services</span><br>
+            ▸ High-growth emerging tech sectors (GenAI, IoT, Cloud)<br>
+            ▸ L&T brand → massive government projects + industrial IoT deals<br>
+            ▸ 75,000+ AI-trained workforce as a differentiator<br>
+            ▸ Cross-sell synergy between legacy LTI + Mindtree capabilities<br>
+            ▸ Geographic expansion in Europe + LatAm<br>
+            ▸ ITM platform → convert talent as <span class="t-white bold">strategic asset</span>
+          </div>
+        </div>
+        <div class="card" style="border-color:var(--amber)">
+          <div style="font-size:9px;color:var(--amber);letter-spacing:2px;font-weight:700;margin-bottom:6px;">T — THREATS</div>
+          <div style="font-size:10px;color:var(--white2);line-height:1.8;">
+            ▸ Intense competition: TCS, Infosys, Wipro (Tier-1 scale)<br>
+            ▸ Rising talent costs + labor shortages (8.8% wage inflation)<br>
+            ▸ Heavy North America concentration (<span class="t-amber bold">~75% revenue</span>)<br>
+            ▸ Margin pressure from global IT spend slowdown<br>
+            ▸ Cultural dilution → talent flight loop (self-reinforcing)<br>
+            ▸ Client evaluation shifting to workforce stability metrics<br>
+            ▸ Post-merger integration failure risk (65% of M&As cite culture)
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══ VaR SCREEN ══ -->
+    <div id="scr-var" class="screen">
+      <div class="screen-title anim"><span>VALUE AT RISK — STATISTICAL CONFIDENCE MODEL</span><span class="st-cmd">VAR &lt;GO&gt; | F9</span></div>
+
+      <div class="sdiv anim" style="animation-delay:.05s"><div class="sdiv-label">PARAMETRIC VaR — REVENUE DISTRIBUTION (μ=₹38,008 Cr | σ=₹3,200 Cr)</div></div>
+
+      <table class="bb-table anim" style="animation-delay:.1s;margin-bottom:8px">
+        <thead><tr><th>CONFIDENCE</th><th>Z-SCORE</th><th class="num">REVENUE FLOOR</th><th class="num">REVENUE AT RISK</th><th class="num">% OF BASE</th><th>INTERPRETATION</th></tr></thead>
+        <tbody>
+          <tr><td>68% (1σ)</td><td>1.00</td><td class="num">₹34,808 Cr</td><td class="num t-amber">₹3,200 Cr</td><td class="num t-amber">8.4%</td><td class="t-grey sm">Normal operating range</td></tr>
+          <tr><td>90%</td><td>1.28</td><td class="num">₹33,914 Cr</td><td class="num t-amber">₹4,094 Cr</td><td class="num t-amber">10.8%</td><td class="t-grey sm">Elevated stress scenario</td></tr>
+          <tr style="background:rgba(255,102,0,.05)"><td class="bold t-orange">95%</td><td class="bold">1.645</td><td class="num bold">₹32,752 Cr</td><td class="num bold t-orange">₹5,256 Cr</td><td class="num bold t-orange">13.8%</td><td class="t-orange sm bold">Severe downside (1-in-20)</td></tr>
+          <tr><td>99%</td><td>2.326</td><td class="num">₹30,571 Cr</td><td class="num t-red">₹7,437 Cr</td><td class="num t-red">19.6%</td><td class="t-red sm">Tail risk / crisis</td></tr>
+          <tr><td>99.9%</td><td>3.090</td><td class="num">₹28,119 Cr</td><td class="num t-red">₹9,889 Cr</td><td class="num t-red">26.0%</td><td class="t-red sm">Black swan event</td></tr>
+        </tbody>
+      </table>
+
+      <div class="sdiv anim" style="animation-delay:.2s"><div class="sdiv-label">CVaR (EXPECTED SHORTFALL @ 95%) — COMPONENT BREAKDOWN</div></div>
+
+      <table class="bb-table anim" style="animation-delay:.25s;margin-bottom:8px">
+        <thead><tr><th>RISK DRIVER</th><th>WEIGHT</th><th class="num">CONTRIBUTION (₹ Cr)</th><th class="num">CVaR @ 95%</th><th>PRIORITY</th></tr></thead>
+        <tbody>
+          <tr><td class="bold">Attrition-Driven Revenue Loss</td><td class="t-amber">35%</td><td class="num">₹1,120 Cr</td><td class="num t-red">₹1,840 Cr</td><td class="t-red bold">🔴 1st</td></tr>
+          <tr><td class="bold">Client Portfolio Churn</td><td class="t-amber">25%</td><td class="num">₹800 Cr</td><td class="num t-red">₹1,314 Cr</td><td class="t-red bold">🔴 2nd</td></tr>
+          <tr><td class="bold">Margin Compression</td><td class="t-amber">20%</td><td class="num">₹640 Cr</td><td class="num t-amber">₹1,051 Cr</td><td class="neut">🟡 3rd</td></tr>
+          <tr><td class="bold">Cultural Dilution Impact</td><td class="t-amber">12%</td><td class="num">₹384 Cr</td><td class="num t-amber">₹631 Cr</td><td class="neut">🟡 4th</td></tr>
+          <tr><td class="bold">Integration / Execution Risk</td><td class="t-amber">8%</td><td class="num">₹256 Cr</td><td class="num t-blue">₹420 Cr</td><td class="t-blue">🔵 5th</td></tr>
+          <tr style="background:rgba(255,102,0,.07)"><td class="bold t-orange">TOTAL CVaR @ 95%</td><td class="bold t-orange">100%</td><td class="num bold t-orange">₹3,200 Cr</td><td class="num bold t-orange">₹5,256 Cr</td><td class="t-orange bold">CRITICAL</td></tr>
+        </tbody>
+      </table>
+
+      <div class="alert info anim" style="animation-delay:.35s">
+        <div class="al-head">ℹ VaR FORMULA</div>
+        <div style="margin-top:3px;font-size:10px;">
+          <span class="t-cyan bold">VaR(α) = μ − z(α) × σ</span> &nbsp;|&nbsp; μ = ₹38,008 Cr &nbsp;|&nbsp; σ = ₹3,200 Cr (8.4% of base)<br>
+          <span class="t-cyan bold">CVaR = μ − σ × φ(z) / (1−α)</span> &nbsp;|&nbsp; Expected loss <em>beyond</em> VaR threshold
+        </div>
+      </div>
+    </div>
+
+    <!-- ══ KPI SCREEN ══ -->
+    <div id="scr-kpi" class="screen">
+      <div class="screen-title anim"><span>KPI MONITOR — FULL DASHBOARD</span><span class="st-cmd">KPIS &lt;GO&gt; | F10</span></div>
+
+      <div class="card-grid anim" style="grid-template-columns:repeat(3,1fr);gap:2px;margin-bottom:4px;animation-delay:.1s">
+        <div class="card"><div class="c-label">Attrition Rate</div><div class="c-val t-red med bold">14.4%</div><div style="margin-top:4px;font-size:9px;display:flex;justify-content:space-between;"><span class="t-grey">Target: 9%</span><span class="t-red">▼ 5.4pp gap</span></div><div class="bar-wrap" style="margin-top:4px;"><div class="bar-fill" style="width:64%;background:linear-gradient(90deg,var(--green3),var(--orange));"></div><div style="position:absolute;left:40%;top:0;height:100%;width:1px;background:var(--green2);"></div></div></div>
+        <div class="card"><div class="c-label">EBIT Margin</div><div class="c-val t-amber med bold">14.5%</div><div style="margin-top:4px;font-size:9px;display:flex;justify-content:space-between;"><span class="t-grey">FY24: 17.9%</span><span class="t-red">▼ 3.4pp</span></div><div class="bar-wrap" style="margin-top:4px;"><div class="bar-fill" style="width:81%;background:var(--amber);"></div></div></div>
+        <div class="card"><div class="c-label">Utilisation Rate</div><div class="c-val t-amber med bold">79.5%</div><div style="margin-top:4px;font-size:9px;display:flex;justify-content:space-between;"><span class="t-grey">Target: 82%</span><span class="t-amber">▼ 2.5pp</span></div><div class="bar-wrap" style="margin-top:4px;"><div class="bar-fill" style="width:88%;background:var(--amber);"></div></div></div>
+      </div>
+
+      <div class="card-grid anim" style="grid-template-columns:repeat(3,1fr);gap:2px;margin-bottom:8px;animation-delay:.15s">
+        <div class="card"><div class="c-label">CII Score</div><div class="c-val t-amber med bold">0.62</div><div style="margin-top:4px;font-size:9px;display:flex;justify-content:space-between;"><span class="t-grey">Target: &gt;0.80</span><span class="t-amber">Medium risk</span></div><div class="bar-wrap" style="margin-top:4px;"><div class="bar-fill" style="width:62%;background:var(--amber);"></div></div></div>
+        <div class="card"><div class="c-label">Net Revenue at Risk</div><div class="c-val t-red med bold">₹3,701 Cr</div><div style="margin-top:4px;font-size:9px;display:flex;justify-content:space-between;"><span class="t-grey">9.7% of Rev</span><span class="t-red">CRITICAL</span></div><div class="bar-wrap" style="margin-top:4px;"><div class="bar-fill" style="width:97%;background:var(--red3);"></div></div></div>
+        <div class="card"><div class="c-label">Revenue per Employee</div><div class="c-val t-green med bold">₹53,300</div><div style="margin-top:4px;font-size:9px;display:flex;justify-content:space-between;"><span class="t-grey">USD | FY25</span><span class="t-green">▲ 12.7%</span></div><div class="bar-wrap" style="margin-top:4px;"><div class="bar-fill" style="width:75%;background:var(--green3);"></div></div></div>
+      </div>
+
+      <div class="sdiv anim" style="animation-delay:.2s"><div class="sdiv-label">SUCCESS METRICS — PATH TO 9%</div></div>
+      <table class="bb-table anim" style="animation-delay:.25s">
+        <thead><tr><th>KPI</th><th>CURRENT</th><th>Q2 FY26</th><th>Q4 FY26</th><th>FY27 TARGET</th><th>STATUS</th></tr></thead>
+        <tbody>
+          <tr><td class="bold">Attrition Rate</td><td class="t-red">14.4%</td><td class="t-amber">13.0%</td><td class="t-amber">10.2%</td><td class="t-green bold">9.0%</td><td class="t-red blink">IN PROGRESS</td></tr>
+          <tr><td class="bold">EBIT Margin</td><td class="t-amber">14.5%</td><td class="t-amber">15.0%</td><td class="t-amber">15.8%</td><td class="t-green bold">17.3%</td><td class="t-amber">TRACKING</td></tr>
+          <tr><td class="bold">Utilisation Rate</td><td class="t-amber">79.5%</td><td class="t-amber">80.5%</td><td class="t-amber">81.5%</td><td class="t-green bold">82.0%+</td><td class="t-amber">TRACKING</td></tr>
+          <tr><td class="bold">CII Score</td><td class="t-amber">0.62</td><td class="t-amber">0.68</td><td class="t-amber">0.75</td><td class="t-green bold">0.80+</td><td class="t-amber">TRACKING</td></tr>
+          <tr><td class="bold">eNPS</td><td class="t-red">~30</td><td class="t-amber">35</td><td class="t-amber">42</td><td class="t-green bold">50+</td><td class="t-red">LAGGING</td></tr>
+          <tr><td class="bold">Talent Velocity (days)</td><td class="t-red">—</td><td class="t-amber">45d</td><td class="t-amber">32d</td><td class="t-green bold">&lt;25d</td><td class="t-grey">PENDING</td></tr>
+          <tr><td class="bold">Revenue Protected (₹ Cr)</td><td class="t-grey">Baseline</td><td class="t-amber">₹600</td><td class="t-amber">₹1,200</td><td class="t-green bold">₹1,680+</td><td class="t-amber">ON TRACK</td></tr>
+          <tr style="background:rgba(0,204,68,.05)"><td class="bold t-green">EBIT Uplift (₹ Cr)</td><td class="t-grey">—</td><td class="t-amber">₹240</td><td class="t-amber">₹480</td><td class="t-green bold">₹1,071</td><td class="t-amber">ON TRACK</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- ══ HELP SCREEN ══ -->
+    <div id="scr-help" class="screen">
+      <div class="screen-title anim"><span>HELP — COMMANDS & NAVIGATION GUIDE</span><span class="st-cmd">HELP &lt;GO&gt; | F11</span></div>
+      <div class="card-grid anim" style="grid-template-columns:1fr 1fr;gap:4px;animation-delay:.1s">
+        <div class="card">
+          <div class="c-label" style="margin-bottom:8px;">KEYBOARD SHORTCUTS</div>
+          <div class="rw-row"><span class="t-orange bold">F1</span><span class="t-white">Overview Dashboard</span></div>
+          <div class="rw-row"><span class="t-orange bold">F2</span><span class="t-white">Revenue at Risk Full View</span></div>
+          <div class="rw-row"><span class="t-orange bold">F3</span><span class="t-white">Attrition Deep Dive</span></div>
+          <div class="rw-row"><span class="t-orange bold">F4</span><span class="t-white">Implementation Roadmap</span></div>
+          <div class="rw-row"><span class="t-orange bold">F5</span><span class="t-white">Initiatives (ITM, Townhalls)</span></div>
+          <div class="rw-row"><span class="t-orange bold">F6</span><span class="t-white">Live Scenario Simulator</span></div>
+          <div class="rw-row"><span class="t-orange bold">F7</span><span class="t-white">Culture & CII Monitor</span></div>
+          <div class="rw-row"><span class="t-orange bold">F8</span><span class="t-white">SWOT Analysis</span></div>
+          <div class="rw-row"><span class="t-orange bold">F9</span><span class="t-white">VaR / CVaR Statistics</span></div>
+          <div class="rw-row"><span class="t-orange bold">F10</span><span class="t-white">Full KPI Dashboard</span></div>
+        </div>
+        <div class="card">
+          <div class="c-label" style="margin-bottom:8px;">COMMAND LINE (CMD&gt;)</div>
+          <div class="rw-row"><span class="t-amber bold">OVW &lt;GO&gt;</span><span class="t-white">Overview</span></div>
+          <div class="rw-row"><span class="t-amber bold">RAR &lt;GO&gt;</span><span class="t-white">Revenue at Risk</span></div>
+          <div class="rw-row"><span class="t-amber bold">ATR &lt;GO&gt;</span><span class="t-white">Attrition Model</span></div>
+          <div class="rw-row"><span class="t-amber bold">ROAD &lt;GO&gt;</span><span class="t-white">Roadmap</span></div>
+          <div class="rw-row"><span class="t-amber bold">INIT &lt;GO&gt;</span><span class="t-white">Initiatives</span></div>
+          <div class="rw-row"><span class="t-amber bold">SCN &lt;GO&gt;</span><span class="t-white">Scenarios</span></div>
+          <div class="rw-row"><span class="t-amber bold">CULT &lt;GO&gt;</span><span class="t-white">Culture & CII</span></div>
+          <div class="rw-row"><span class="t-amber bold">SWOT &lt;GO&gt;</span><span class="t-white">SWOT Analysis</span></div>
+          <div class="rw-row"><span class="t-amber bold">VAR &lt;GO&gt;</span><span class="t-white">VaR / CVaR</span></div>
+          <div class="rw-row"><span class="t-amber bold">KPIS &lt;GO&gt;</span><span class="t-white">KPI Dashboard</span></div>
+        </div>
+      </div>
+      <div class="alert info anim" style="margin-top:8px;animation-delay:.2s">
+        <div class="al-head">ℹ BLOOMBERG TERMINAL OPERATION</div>
+        <div style="margin-top:4px;font-size:10px;line-height:1.8;">
+          Type any command in the CMD&gt; bar and press <span class="t-amber bold">Enter</span> or click <span class="t-green bold">&lt;GO&gt;</span>. Use <span class="t-amber bold">F1–F11</span> function keys for instant navigation. Click any item in the left navigation panel. Use the interactive sliders on the Scenarios screen (F6) to model real-time what-ifs. All data sourced from LTIMindtree Q4 FY25 Earnings, Deloitte India Talent Outlook 2024, SHRM/Mercer, McKinsey, Gallup, NASSCOM, and Team Ascend primary research (150 respondents).
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- RIGHT PANEL -->
+  <div id="rightpanel">
+    <div class="rw">
+      <div class="rw-title">RISK ALERTS</div>
+      <div class="alert" style="margin-bottom:4px;padding:4px 8px;"><div class="al-head" style="font-size:8px;">⚠ ATTRITION 14.4% — 5.4pp above 9% target</div></div>
+      <div class="alert" style="margin-bottom:4px;padding:4px 8px;"><div class="al-head" style="font-size:8px;">⚠ EBIT ↓ 3.4pp YoY — margin under pressure</div></div>
+      <div class="alert" style="margin-bottom:4px;padding:4px 8px;"><div class="al-head" style="font-size:8px;">⚠ CII 0.62 — below 0.80 threshold</div></div>
+      <div class="alert ok" style="padding:4px 8px;"><div class="al-head" style="font-size:8px;color:var(--green);">✔ Active clients +12 vs FY24</div></div>
+    </div>
+    <div class="rw">
+      <div class="rw-title">ATTRITION TREND</div>
+      <div class="minichart" id="atr-minichart"></div>
+      <div style="display:flex;justify-content:space-between;font-size:8px;color:var(--grey);margin-top:2px;"><span>FY22</span><span>FY23</span><span>FY24</span><span>FY25</span><span>FY26P</span><span>FY27P</span></div>
+    </div>
+    <div class="rw">
+      <div class="rw-title">RaR COMPONENTS (₹ Cr)</div>
+      <div class="rw-row"><span class="t-grey">Direct Attrition</span><span class="t-red bold">1,826</span></div>
+      <div class="rw-row"><span class="t-grey">Billing Gap</span><span class="t-red bold">985</span></div>
+      <div class="rw-row"><span class="t-grey">Util Leakage</span><span class="t-amber">570</span></div>
+      <div class="rw-row"><span class="t-grey">Client Erosion</span><span class="t-amber">1,050</span></div>
+      <div class="rw-row"><span class="t-grey">Cultural Dilution</span><span class="t-amber">280</span></div>
+      <div class="rw-row"><span class="t-grey">(-) Retention Inv.</span><span class="t-green">(115)</span></div>
+      <div class="rw-row" style="border-top:1px solid var(--border2);"><span class="t-orange bold">NET RaR</span><span class="t-orange bold">3,701</span></div>
+    </div>
+    <div class="rw">
+      <div class="rw-title">PATH TO 9% — MILESTONES</div>
+      <div class="timeline">
+        <div class="tl-item done">
+          <div class="tl-phase">DONE</div>
+          <div class="tl-title">Q4 FY25 Baseline</div>
+          <div class="tl-sub">14.4% | ₹38,008 Cr rev</div>
+        </div>
+        <div class="tl-item active">
+          <div class="tl-phase">P1 — NOW</div>
+          <div class="tl-title">Emergency Retention</div>
+          <div class="tl-sub">Target: 13.0% by Q2</div>
+        </div>
+        <div class="tl-item">
+          <div class="tl-phase">P2 — Q3 FY26</div>
+          <div class="tl-title">ITM + Culture Audit</div>
+          <div class="tl-sub">Target: 11.5% → 10.2%</div>
+        </div>
+        <div class="tl-item">
+          <div class="tl-phase">P3 — FY27</div>
+          <div class="tl-title">AI Predictor + EVP</div>
+          <div class="tl-sub t-green bold">Target: 9.0% ✓</div>
+        </div>
+      </div>
+    </div>
+    <div class="rw">
+      <div class="rw-title">FINANCIAL IMPACT @ 9%</div>
+      <div class="rw-row"><span class="t-grey">Rev Protected</span><span class="t-green bold">₹1,680 Cr</span></div>
+      <div class="rw-row"><span class="t-grey">EBIT Uplift</span><span class="t-green bold">₹1,071 Cr</span></div>
+      <div class="rw-row"><span class="t-grey">Margin Gain</span><span class="t-green bold">+2.8pp</span></div>
+      <div class="rw-row"><span class="t-grey">Util Recovery</span><span class="t-green bold">₹570 Cr</span></div>
+      <div class="rw-row"><span class="t-grey">Total Roadmap ROI</span><span class="t-green bold">16.5x</span></div>
+    </div>
+  </div>
+
+  <!-- BOTTOM BAR -->
+  <div id="bottombar">
+    <div class="bkpi"><div class="bk-label">REVENUE FY25</div><div class="bk-val t-white">₹38,008 Cr</div><div class="bk-chg t-green">▲ 7.0% YoY</div></div>
+    <div class="bkpi"><div class="bk-label">NET RaR</div><div class="bk-val t-red">₹3,701 Cr</div><div class="bk-chg t-red">9.7% of revenue</div></div>
+    <div class="bkpi"><div class="bk-label">TARGET SAVINGS</div><div class="bk-val t-green">₹1,680 Cr</div><div class="bk-chg t-green">@ 9% attrition</div></div>
+    <div class="bkpi"><div class="bk-label">EBIT UPLIFT</div><div class="bk-val t-green">₹1,071 Cr</div><div class="bk-chg t-green">+2.8pp margin</div></div>
+    <div class="bkpi"><div class="bk-label">ROADMAP ROI</div><div class="bk-val t-green">16.5x</div><div class="bk-chg t-amber">₹343 Cr invest</div></div>
+  </div>
+</div>
+
+<script>
+// ── CLOCK ──
+function updateClock(){
+  const n=new Date();
+  document.getElementById('clock').textContent=n.toLocaleTimeString('en-IN',{hour12:false});
+  document.getElementById('dateline').textContent=n.toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric'});
+}
+setInterval(updateClock,1000); updateClock();
+
+// ── SCREEN NAV ──
+const SCREENS={
+  'overview':'scr-overview','rar':'scr-rar','attrition':'scr-attrition',
+  'roadmap':'scr-roadmap','initiatives':'scr-initiatives','scenarios':'scr-scenarios',
+  'culture':'scr-culture','swot':'scr-swot','var':'scr-var','kpi':'scr-kpi','help':'scr-help'
+};
+function goScreen(key){
+  Object.values(SCREENS).forEach(id=>{
+    const el=document.getElementById(id);
+    if(el){el.classList.remove('active');}
+  });
+  const target=document.getElementById(SCREENS[key]);
+  if(target){target.classList.add('active');}
+  document.querySelectorAll('.fk').forEach(b=>{
+    b.classList.toggle('active',b.dataset.screen===key);
+  });
+  document.querySelectorAll('.nav-item').forEach(n=>{
+    const fn=n.getAttribute('onclick');
+    n.classList.toggle('active',fn&&fn.includes("'"+key+"'"));
+  });
+  // animate in
+  if(target){target.querySelectorAll('.anim').forEach((el,i)=>{el.style.animationDelay=(i*0.04)+'s';el.style.animation='none';requestAnimationFrame(()=>{el.style.animation='';});});}
+}
+
+// ── COMMAND LINE ──
+const cmdMap={
+  'OVW':'overview','OVERVIEW':'overview',
+  'RAR':'rar','REV':'rar','REVENUE':'rar',
+  'ATR':'attrition','ATTRITION':'attrition',
+  'ROAD':'roadmap','ROADMAP':'roadmap',
+  'INIT':'initiatives','INITIATIVES':'initiatives','ITM':'initiatives',
+  'SCN':'scenarios','SCENARIO':'scenarios','SCENARIOS':'scenarios',
+  'CULT':'culture','CULTURE':'culture','CII':'culture',
+  'SWOT':'swot',
+  'VAR':'var','CVAR':'var','CVaR':'var',
+  'KPIS':'kpi','KPI':'kpi','DASH':'kpi','DASHBOARD':'kpi',
+  'HELP':'help','?':'help'
+};
+
+const commands=Object.keys(cmdMap).map(k=>({code:k,screen:cmdMap[k]}));
+const input=document.getElementById('cmdinput');
+const dropdown=document.getElementById('cmddropdown');
+
+input.addEventListener('input',function(){
+  const v=this.value.toUpperCase().trim();
+  if(v.length<1){dropdown.style.display='none';return;}
+  const matches=commands.filter(c=>c.code.startsWith(v));
+  if(matches.length===0){dropdown.style.display='none';return;}
+  dropdown.innerHTML=matches.slice(0,6).map(c=>`<div class="cd-item" onclick="execCmd('${c.code}')"><span class="cd-code">${c.code}</span><span class="t-grey">&lt;GO&gt; → ${c.screen.toUpperCase()}</span></div>`).join('');
+  dropdown.style.display='block';
+});
+
+input.addEventListener('keydown',function(e){
+  if(e.key==='Enter'){
+    const v=this.value.toUpperCase().replace('<GO>','').replace('GO','').trim();
+    if(cmdMap[v]){goScreen(cmdMap[v]);this.value='';dropdown.style.display='none';}
+  }
+  if(e.key==='Escape'){dropdown.style.display='none';this.value='';}
+});
+
+function execCmd(code){
+  if(cmdMap[code]){goScreen(cmdMap[code]);input.value='';dropdown.style.display='none';}
+}
+
+// ── FUNCTION KEY KEYBOARD ──
+document.addEventListener('keydown',function(e){
+  const fmap={'F1':'overview','F2':'rar','F3':'attrition','F4':'roadmap','F5':'initiatives','F6':'scenarios','F7':'culture','F8':'swot','F9':'var','F10':'kpi','F11':'help'};
+  if(fmap[e.key]&&document.activeElement!==input){e.preventDefault();goScreen(fmap[e.key]);}
+});
+
+// ── WATERFALL CHART ──
+function buildWaterfall(){
+  const data=[
+    {label:'Base Revenue',val:38008,type:'base'},
+    {label:'(-) Recruitment & Hiring',val:-427,type:'neg'},
+    {label:'(-) Onboarding & Training',val:-291,type:'neg'},
+    {label:'(-) Productivity Loss (Leaver)',val:-330,type:'neg'},
+    {label:'(-) Productivity Ramp (New)',val:-486,type:'neg'},
+    {label:'(-) Knowledge & Disruption',val:-194,type:'neg'},
+    {label:'(-) Admin & HR',val:-97,type:'neg'},
+    {label:'(-) Billing Gap',val:-985,type:'neg'},
+    {label:'(-) Utilisation Leakage',val:-570,type:'neg'},
+    {label:'(-) Client Confidence',val:-1050,type:'neg'},
+    {label:'(-) Cultural Dilution',val:-280,type:'neg'},
+    {label:'(+) Retention ROI',val:115,type:'pos'},
+    {label:'Risk-Adjusted Revenue',val:34307,type:'result'},
+  ];
+  const max=38008;
+  const el=document.getElementById('waterfall');
+  if(!el)return;
+  el.innerHTML=data.map(d=>{
+    const pct=Math.abs(d.val)/max*100;
+    const col=d.type==='base'?'var(--blue)':d.type==='pos'?'var(--green3)':d.type==='result'?'var(--orange)':'var(--red3)';
+    const valStr=d.val>0?'₹'+Math.abs(d.val).toLocaleString():d.type==='neg'?'(₹'+Math.abs(d.val).toLocaleString()+')':'₹'+Math.abs(d.val).toLocaleString();
+    return `<div class="wf-row">
+      <div class="wf-label" style="font-size:9px;${d.type==='result'||d.type==='base'?'font-weight:700;color:var(--white)':''}">${d.label}</div>
+      <div class="wf-bar-wrap">
+        <div class="wf-bar" style="width:${pct.toFixed(1)}%;background:${col};">${pct>3?valStr:''}</div>
+      </div>
+      <div class="wf-val" style="font-size:9px;color:${d.type==='neg'?'var(--red2)':d.type==='pos'?'var(--green)':'var(--orange)'}">${pct<=3?valStr:''}</div>
+    </div>`;
+  }).join('');
+}
+buildWaterfall();
+
+// ── MINI CHART (right panel attrition trend) ──
+function buildMiniChart(){
+  const data=[
+    {yr:'FY22',val:22,pct:100},{yr:'FY23',val:19.3,pct:88},{yr:'FY24',val:15.0,pct:68},
+    {yr:'FY25',val:14.4,pct:65},{yr:'FY26P',val:11.5,pct:52},{yr:'FY27P',val:9.0,pct:41}
+  ];
+  const el=document.getElementById('atr-minichart');
+  if(!el)return;
+  el.innerHTML=data.map(d=>{
+    const col=d.val<=9?'var(--green)':d.val<=12?'var(--green3)':d.val<=15?'var(--amber)':'var(--red3)';
+    return `<div class="bar-c" style="height:${d.pct}%;background:${col};" data-val="${d.val}%"></div>`;
+  }).join('');
+}
+buildMiniChart();
+
+// ── SENSITIVITY CHART ──
+function buildSensChart(){
+  const el=document.getElementById('sens-chart');
+  if(!el)return;
+  const rates=[8,9,10,11,12,13,14.4,15,16,17,18,20,22];
+  const HC=84307,SAL=16,COST=0.94,REV=38008,DAILY=18033;
+  const max=5000;
+  el.innerHTML='<div style="display:flex;align-items:flex-end;gap:2px;height:60px;padding:0 0 4px">' +
+    rates.map(r=>{
+      const cost=HC*r/100*SAL*COST/100;
+      const bg=HC*r/100*DAILY*45/10000000;
+      const total=cost+bg;
+      const pct=Math.min(total/max*100,100);
+      const isAct=r===14.4,isTgt=r===9;
+      const col=isTgt?'var(--green)':isAct?'var(--orange)':r>15?'var(--red3)':'var(--amber)';
+      return `<div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:1px;">
+        <div style="font-size:7px;color:${col};">${Math.round(total)}</div>
+        <div style="width:100%;height:${pct}%;background:${col};min-height:2px;" title="${r}%: ₹${Math.round(total)}Cr"></div>
+        <div style="font-size:7px;color:${isAct?'var(--orange)':isTgt?'var(--green)':'var(--grey)'};">${r}%${isAct?' ◄':isTgt?' 🎯':''}</div>
+      </div>`;
+    }).join('') + '</div>';
+}
+buildSensChart();
+
+// ── LIVE SCENARIO SIMULATOR ──
+function updateScenario(){
+  const atr=parseFloat(document.getElementById('scn-atr').value);
+  const util=parseFloat(document.getElementById('scn-util').value);
+  const inv=parseFloat(document.getElementById('scn-inv').value);
+  document.getElementById('scn-atr-val').textContent=atr.toFixed(1)+'%';
+  document.getElementById('scn-util-val').textContent=util.toFixed(1)+'%';
+  document.getElementById('scn-inv-val').textContent=inv;
+  const HC=84307,SAL=16,COST=0.94,REV=38008,DAILY=18033;
+  const exits=HC*(atr/100);
+  const dacost=exits*SAL*COST/100;
+  const bgap=exits*DAILY*45/10000000;
+  const utilLeak=Math.max(0,(79.5-util)*380*2/100);
+  const clientRisk=REV*Math.max(0,(atr-10)/100)*0.4*0.35;
+  const cult=REV*Math.max(0,(atr-10)/100)*0.08;
+  const totalRar=dacost+bgap+utilLeak+clientRisk+cult-inv;
+  const adjRev=REV-totalRar;
+  const baseRar=3701;
+  const saving=baseRar-totalRar;
+  document.getElementById('scn-dacost').textContent='₹'+Math.round(dacost)+' Cr';
+  document.getElementById('scn-rar').textContent='₹'+Math.round(totalRar)+' Cr';
+  document.getElementById('scn-adjrev').textContent='₹'+Math.round(adjRev)+' Cr';
+  document.getElementById('scn-ebit').textContent=saving>0?'+₹'+Math.round(saving*0.4)+' Cr':'₹'+Math.round(saving*0.4)+' Cr';
+  document.getElementById('scn-rar').style.color=totalRar>3701?'var(--red)':totalRar<2000?'var(--green)':'var(--amber)';
+  document.getElementById('scn-ebit').style.color=saving>0?'var(--green)':'var(--red2)';
+}
+</script>
+</body>
+</html>
